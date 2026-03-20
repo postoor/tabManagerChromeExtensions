@@ -1,15 +1,46 @@
 import { loadData, saveData, normalizeImport, toExportFormat, uid } from './store.js';
+import { t, setLang, getLang } from './i18n.js';
 
 // ── State ──────────────────────────────────────────────────────────────────
 let state = { version: 3, lists: [] };
 let selectedListId = null; // null = show all
 let pendingTabsToSave = [];
+const collapsedLists = new Set();
 
 // ── Init ───────────────────────────────────────────────────────────────────
 async function init() {
-  state = await loadData();
+  const [data, storedLang] = await Promise.all([loadData(), loadLang()]);
+  state = data;
+  setLang(storedLang);
+  applyTranslations();
   render();
   bindEvents();
+}
+
+// ── Language ───────────────────────────────────────────────────────────────
+async function loadLang() {
+  try {
+    const result = await chrome.storage.local.get('lang');
+    return result.lang || 'en';
+  } catch { return 'en'; }
+}
+
+async function persistLang(lang) {
+  try { await chrome.storage.local.set({ lang }); } catch { /* ignore */ }
+}
+
+function applyTranslations() {
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    el.textContent = t(el.dataset.i18n);
+  });
+  document.querySelectorAll('[data-i18n-html]').forEach(el => {
+    el.innerHTML = t(el.dataset.i18nHtml);
+  });
+  document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+    el.placeholder = t(el.dataset.i18nPlaceholder);
+  });
+  const langSelect = document.getElementById('langSelect');
+  if (langSelect) langSelect.value = getLang();
 }
 
 // ── Render ─────────────────────────────────────────────────────────────────
@@ -21,7 +52,7 @@ function render() {
 function renderSidebar() {
   const nav = document.getElementById('collectionNav');
   nav.innerHTML = '';
-  nav.appendChild(makeNavItem(null, 'All Collections', state.lists.length));
+  nav.appendChild(makeNavItem(null, t('allCollections'), state.lists.length));
   state.lists.forEach(list => {
     nav.appendChild(makeNavItem(list.id, list.title, list.cards.length));
   });
@@ -52,8 +83,8 @@ function renderMain() {
     : state.lists;
 
   headerTitle.textContent = selectedListId
-    ? (state.lists.find(l => l.id === selectedListId)?.title ?? 'Collection')
-    : 'My Collections';
+    ? (state.lists.find(l => l.id === selectedListId)?.title ?? t('allCollections'))
+    : t('myCollections');
 
   container.innerHTML = '';
 
@@ -69,21 +100,27 @@ function makeCollectionGroup(list) {
   const group = document.createElement('div');
   group.className = 'collection-group';
   group.dataset.listId = list.id;
+  if (collapsedLists.has(list.id)) group.classList.add('collapsed');
+
+  const chevronSvg = `<svg class="chevron-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>`;
+  const gripSvg = `<svg width="10" height="14" viewBox="0 0 10 14" fill="currentColor"><circle cx="3" cy="2" r="1.2"/><circle cx="7" cy="2" r="1.2"/><circle cx="3" cy="7" r="1.2"/><circle cx="7" cy="7" r="1.2"/><circle cx="3" cy="12" r="1.2"/><circle cx="7" cy="12" r="1.2"/></svg>`;
 
   group.innerHTML = `
     <div class="collection-header">
+      <button class="drag-handle" title="Drag to reorder">${gripSvg}</button>
+      <button class="collapse-btn">${chevronSvg}</button>
       <div class="collection-title-wrap">
         <span class="collection-title" contenteditable="true" spellcheck="false">${escHtml(list.title)}</span>
-        <span class="collection-meta">${list.cards.length} tab${list.cards.length !== 1 ? 's' : ''}</span>
+        <span class="collection-meta">${t('tabs', list.cards.length)}</span>
       </div>
       <div class="collection-actions">
         <button class="action-btn btn-open-all">
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
-          Open all
+          ${escHtml(t('openAll'))}
         </button>
         <button class="action-btn danger btn-delete-list">
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4h6v2"/></svg>
-          Delete
+          ${escHtml(t('deleteCollection'))}
         </button>
       </div>
     </div>
@@ -98,7 +135,7 @@ function makeCollectionGroup(list) {
   addBtn.className = 'add-card-btn';
   addBtn.innerHTML = `
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-    Add tab
+    ${escHtml(t('addTab'))}
   `;
   addBtn.addEventListener('click', () => promptAddCard(list.id));
   grid.appendChild(addBtn);
@@ -110,9 +147,10 @@ function makeCollectionGroup(list) {
 
   // Delete list
   group.querySelector('.btn-delete-list').addEventListener('click', () => {
-    if (!confirm(`Delete "${list.title}" and all ${list.cards.length} tabs?`)) return;
+    if (!confirm(t('confirmDelete', list.title, list.cards.length))) return;
     state.lists = state.lists.filter(l => l.id !== list.id);
     if (selectedListId === list.id) selectedListId = null;
+    collapsedLists.delete(list.id);
     persist();
     render();
   });
@@ -133,6 +171,119 @@ function makeCollectionGroup(list) {
     if (e.key === 'Enter') { e.preventDefault(); titleEl.blur(); }
   });
 
+  // Collapse toggle
+  group.querySelector('.collapse-btn').addEventListener('click', () => {
+    if (collapsedLists.has(list.id)) {
+      collapsedLists.delete(list.id);
+      group.classList.remove('collapsed');
+    } else {
+      collapsedLists.add(list.id);
+      group.classList.add('collapsed');
+    }
+  });
+
+  // ── Collection drag-to-reorder ──────────────────────────────────────────
+  const dragHandle = group.querySelector('.drag-handle');
+  dragHandle.addEventListener('pointerdown', () => {
+    group.draggable = true;
+    const reset = () => { group.draggable = false; };
+    document.addEventListener('pointerup', reset, { once: true });
+  });
+
+  group.addEventListener('dragstart', e => {
+    if (!group.draggable) { e.preventDefault(); return; }
+    e.dataTransfer.setData('text/x-collection', list.id);
+    e.dataTransfer.effectAllowed = 'move';
+    setTimeout(() => group.classList.add('dragging'), 0);
+  });
+
+  group.addEventListener('dragend', () => {
+    group.draggable = false;
+    group.classList.remove('dragging', 'drop-before', 'drop-after');
+  });
+
+  // ── Drop zone (collection reorder + card/tab drops) ─────────────────────
+  group.addEventListener('dragover', e => {
+    const types = [...e.dataTransfer.types];
+    if (types.includes('text/x-collection')) {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      const rect = group.getBoundingClientRect();
+      const isTop = e.clientY < rect.top + rect.height / 2;
+      group.classList.toggle('drop-before', isTop);
+      group.classList.toggle('drop-after', !isTop);
+    } else if (types.includes('text/x-card') || types.includes('text/x-tab')) {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      group.classList.add('drag-over-collection');
+    }
+  });
+
+  group.addEventListener('dragleave', e => {
+    if (!group.contains(e.relatedTarget)) {
+      group.classList.remove('drop-before', 'drop-after', 'drag-over-collection');
+    }
+  });
+
+  group.addEventListener('drop', e => {
+    const types = [...e.dataTransfer.types];
+    group.classList.remove('drop-before', 'drop-after', 'drag-over-collection');
+    e.stopPropagation();
+
+    if (types.includes('text/x-collection')) {
+      e.preventDefault();
+      const draggedListId = e.dataTransfer.getData('text/x-collection');
+      if (draggedListId === list.id) return;
+
+      const rect = group.getBoundingClientRect();
+      const isTop = e.clientY < rect.top + rect.height / 2;
+
+      const draggedIdx = state.lists.findIndex(l => l.id === draggedListId);
+      if (draggedIdx === -1) return;
+      const [dragged] = state.lists.splice(draggedIdx, 1);
+      const newTargetIdx = state.lists.findIndex(l => l.id === list.id);
+      if (newTargetIdx === -1) {
+        state.lists.push(dragged);
+      } else {
+        state.lists.splice(isTop ? newTargetIdx : newTargetIdx + 1, 0, dragged);
+      }
+      persist();
+      render();
+
+    } else if (types.includes('text/x-card')) {
+      e.preventDefault();
+      const data = JSON.parse(e.dataTransfer.getData('text/x-card'));
+      if (data.listId === list.id) return;
+
+      const sourceList = state.lists.find(l => l.id === data.listId);
+      const targetList = state.lists.find(l => l.id === list.id);
+      if (!sourceList || !targetList) return;
+
+      const cardIdx = sourceList.cards.findIndex(c => c.id === data.cardId);
+      if (cardIdx === -1) return;
+      const [card] = sourceList.cards.splice(cardIdx, 1);
+      targetList.cards.push(card);
+      persist();
+      render();
+
+    } else if (types.includes('text/x-tab')) {
+      e.preventDefault();
+      const data = JSON.parse(e.dataTransfer.getData('text/x-tab'));
+      const targetList = state.lists.find(l => l.id === list.id);
+      if (!targetList) return;
+
+      targetList.cards.push({
+        id: uid(),
+        title: data.title || '',
+        url: data.url || '',
+        customTitle: '',
+        customDescription: '',
+      });
+      persist();
+      render();
+    }
+  });
+
   return group;
 }
 
@@ -140,6 +291,7 @@ function makeCard(card, listId) {
   const el = document.createElement('div');
   el.className = 'card';
   el.dataset.cardId = card.id;
+  el.draggable = true;
 
   const displayTitle = card.customTitle || card.title || card.url;
   const domain = getDomain(card.url);
@@ -168,13 +320,21 @@ function makeCard(card, listId) {
     render();
   });
 
+  el.addEventListener('dragstart', e => {
+    e.stopPropagation();
+    e.dataTransfer.setData('text/x-card', JSON.stringify({ cardId: card.id, listId }));
+    e.dataTransfer.effectAllowed = 'move';
+    setTimeout(() => el.classList.add('dragging'), 0);
+  });
+  el.addEventListener('dragend', () => el.classList.remove('dragging'));
+
   return el;
 }
 
 function promptAddCard(listId) {
-  const url = prompt('Enter URL:');
+  const url = prompt(t('enterUrl'));
   if (!url?.trim()) return;
-  const title = prompt('Title (optional):') || '';
+  const title = prompt(t('titleOptional')) || '';
   const list = state.lists.find(l => l.id === listId);
   if (!list) return;
   list.cards.push({ id: uid(), title, url: url.trim(), customTitle: '', customDescription: '' });
@@ -248,6 +408,7 @@ function makeTabItem(tab) {
   el.dataset.tabId = tab.id;
   el.dataset.tabUrl = tab.url;
   el.dataset.tabTitle = tab.title || '';
+  el.draggable = true;
 
   const favicon = tab.favIconUrl || `https://www.google.com/s2/favicons?sz=32&domain_url=${encodeURIComponent(tab.url)}`;
 
@@ -268,6 +429,17 @@ function makeTabItem(tab) {
     checkbox.dispatchEvent(new Event('change'));
   });
 
+  el.addEventListener('dragstart', e => {
+    e.dataTransfer.setData('text/x-tab', JSON.stringify({
+      url: tab.url,
+      title: tab.title || '',
+      favIconUrl: tab.favIconUrl || '',
+    }));
+    e.dataTransfer.effectAllowed = 'copy';
+    el.classList.add('dragging');
+  });
+  el.addEventListener('dragend', () => el.classList.remove('dragging'));
+
   return el;
 }
 
@@ -284,7 +456,7 @@ function openSaveModal(tabs) {
   pendingTabsToSave = tabs;
 
   const select = document.getElementById('modalCollectionSelect');
-  select.innerHTML = '<option value="">— New collection —</option>';
+  select.innerHTML = `<option value="">${escHtml(t('newCollectionOption'))}</option>`;
   state.lists.forEach(list => {
     const opt = document.createElement('option');
     opt.value = list.id;
@@ -325,7 +497,7 @@ async function confirmSaveModal() {
   });
 
   if (closeAfter) {
-    const tabIds = pendingTabsToSave.map(t => t.id).filter(Boolean);
+    const tabIds = pendingTabsToSave.map(tab => tab.id).filter(Boolean);
     if (tabIds.length) chrome.runtime.sendMessage({ type: 'CLOSE_TABS', tabIds });
   }
 
@@ -344,9 +516,9 @@ function importJSON(json) {
     state.lists = [...imported.lists, ...state.lists];
     persist();
     render();
-    alert(`Imported ${imported.lists.length} collections.`);
+    alert(t('imported', imported.lists.length));
   } catch (e) {
-    alert('Import failed: ' + e.message);
+    alert(t('importFailed', e.message));
   }
 }
 
@@ -383,7 +555,7 @@ function bindEvents() {
   document.getElementById('searchInput').addEventListener('input', e => handleSearch(e.target.value));
 
   document.getElementById('btnAddCollection').addEventListener('click', () => {
-    const title = prompt('Collection name:');
+    const title = prompt(t('collectionNamePrompt'));
     if (!title?.trim()) return;
     state.lists.unshift({ id: uid(), title: title.trim(), labels: [], cards: [] });
     persist();
@@ -392,6 +564,16 @@ function bindEvents() {
 
   document.getElementById('btnOpenTabs').addEventListener('click', openTabsPanel);
   document.getElementById('btnClosePanel').addEventListener('click', closeTabsPanel);
+
+  document.getElementById('btnCollapseAll').addEventListener('click', () => {
+    state.lists.forEach(l => collapsedLists.add(l.id));
+    document.querySelectorAll('.collection-group').forEach(g => g.classList.add('collapsed'));
+  });
+
+  document.getElementById('btnExpandAll').addEventListener('click', () => {
+    collapsedLists.clear();
+    document.querySelectorAll('.collection-group').forEach(g => g.classList.remove('collapsed'));
+  });
 
   document.getElementById('btnSelectAllTabs').addEventListener('click', () => {
     const checkboxes = document.querySelectorAll('.tab-item input[type="checkbox"]');
@@ -404,7 +586,7 @@ function bindEvents() {
 
   document.getElementById('btnSaveSelectedTabs').addEventListener('click', () => {
     const tabs = getSelectedTabs();
-    if (!tabs.length) { alert('No tabs selected.'); return; }
+    if (!tabs.length) { alert(t('noTabsSelected')); return; }
     openSaveModal(tabs);
   });
 
@@ -429,6 +611,15 @@ function bindEvents() {
   });
 
   document.getElementById('btnExport').addEventListener('click', exportJSON);
+
+  // Language switcher
+  document.getElementById('langSelect').addEventListener('change', e => {
+    const lang = e.target.value;
+    setLang(lang);
+    persistLang(lang);
+    applyTranslations();
+    render();
+  });
 }
 
 // ── Bootstrap ──────────────────────────────────────────────────────────────

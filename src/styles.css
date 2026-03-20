@@ -596,3 +596,92 @@ body {
 
 /* ── Filtered state ── */
 .collection-group.filtered-hidden { display: none; }
+
+/* ── Drag Handle ── */
+.drag-handle {
+  background: none;
+  border: none;
+  color: var(--text3);
+  cursor: grab;
+  padding: 3px 4px;
+  border-radius: var(--radius-sm);
+  display: flex;
+  align-items: center;
+  opacity: 0;
+  transition: opacity var(--transition), color var(--transition);
+  flex-shrink: 0;
+}
+.collection-group:hover .drag-handle { opacity: 1; }
+.drag-handle:hover { color: var(--text2); }
+.drag-handle:active { cursor: grabbing; }
+
+/* ── Collapse Button ── */
+.collapse-btn {
+  background: none;
+  border: none;
+  color: var(--text3);
+  cursor: pointer;
+  padding: 2px 4px;
+  border-radius: var(--radius-sm);
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  transition: color var(--transition);
+}
+.collapse-btn:hover { color: var(--text); }
+.collapse-btn .chevron-icon { transition: transform var(--transition); }
+.collection-group.collapsed .collapse-btn .chevron-icon { transform: rotate(-90deg); }
+.collection-group.collapsed .cards-grid { display: none; }
+
+/* ── Collection Drag & Drop ── */
+.collection-group.dragging { opacity: 0.4; }
+
+.collection-group.drop-before {
+  border-top: 2px solid var(--accent);
+  margin-top: -2px;
+}
+.collection-group.drop-after {
+  border-bottom: 2px solid var(--accent);
+  margin-bottom: -2px;
+}
+
+.collection-group.drag-over-collection {
+  outline: 2px dashed var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--radius);
+}
+
+/* ── Card & Tab Dragging ── */
+.card.dragging { opacity: 0.35; }
+.tab-item.dragging { opacity: 0.5; }
+.tab-item[draggable="true"] { cursor: grab; }
+
+/* ── Language Switcher ── */
+.sidebar-footer { flex-wrap: wrap; }
+
+.lang-switcher {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+  color: var(--text3);
+}
+
+.lang-switcher svg { flex-shrink: 0; }
+
+#langSelect {
+  flex: 1;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  color: var(--text2);
+  border-radius: var(--radius-sm);
+  padding: 4px 6px;
+  font-size: 11.5px;
+  cursor: pointer;
+  outline: none;
+  transition: border-color var(--transition), color var(--transition);
+}
+#langSelect:hover { border-color: var(--accent); color: var(--text); }
+#langSelect:focus { border-color: var(--accent); }
+#langSelect option { background: var(--bg3); }

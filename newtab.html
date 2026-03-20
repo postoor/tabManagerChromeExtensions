@@ -24,7 +24,7 @@
       <svg class="search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
         <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
       </svg>
-      <input id="searchInput" type="text" placeholder="Search..." autocomplete="off" />
+      <input id="searchInput" type="text" placeholder="Search..." data-i18n-placeholder="searchPlaceholder" autocomplete="off" />
     </div>
 
     <nav id="collectionNav">
@@ -34,12 +34,19 @@
     <div class="sidebar-footer">
       <button id="btnImport" class="footer-btn" title="Import Toby JSON">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-        Import
+        <span data-i18n="import">Import</span>
       </button>
       <button id="btnExport" class="footer-btn" title="Export Toby JSON">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-        Export
+        <span data-i18n="export">Export</span>
       </button>
+      <div class="lang-switcher">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+        <select id="langSelect">
+          <option value="en">English</option>
+          <option value="zh-TW">繁體中文</option>
+        </select>
+      </div>
     </div>
   </aside>
 
@@ -50,11 +57,19 @@
       <div class="header-actions">
         <button id="btnOpenTabs" class="btn-primary">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><polyline points="8 21 12 17 16 21"/></svg>
-          Open Tabs
+          <span data-i18n="openTabs">Open Tabs</span>
+        </button>
+        <button id="btnCollapseAll" class="btn-ghost btn-sm">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="18 15 12 9 6 15"/></svg>
+          <span data-i18n="collapseAll">Collapse All</span>
+        </button>
+        <button id="btnExpandAll" class="btn-ghost btn-sm">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+          <span data-i18n="expandAll">Expand All</span>
         </button>
         <button id="btnAddCollection" class="btn-secondary">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-          Add Collection
+          <span data-i18n="addCollection">Add Collection</span>
         </button>
       </div>
     </div>
@@ -68,22 +83,22 @@
         <rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/>
         <rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>
       </svg>
-      <p>No collections yet.</p>
-      <p class="hint">Import a Toby backup or click <strong>Add Collection</strong> to start.</p>
+      <p data-i18n="noCollections">No collections yet.</p>
+      <p class="hint" data-i18n-html="noCollectionsHint">Import a Toby backup or click <strong>Add Collection</strong> to start.</p>
     </div>
   </main>
 
   <!-- Open Tabs Panel -->
   <div id="tabsPanel" class="panel hidden">
     <div class="panel-header">
-      <span>Open Tabs</span>
+      <span data-i18n="panelTitle">Open Tabs</span>
       <button id="btnClosePanel" class="icon-btn">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
       </button>
     </div>
     <div class="panel-actions">
-      <button id="btnSaveSelectedTabs" class="btn-primary btn-sm">Save Selected</button>
-      <button id="btnSelectAllTabs" class="btn-ghost btn-sm">Select All</button>
+      <button id="btnSaveSelectedTabs" class="btn-primary btn-sm"><span data-i18n="saveSelected">Save Selected</span></button>
+      <button id="btnSelectAllTabs" class="btn-ghost btn-sm"><span data-i18n="selectAll">Select All</span></button>
     </div>
     <div id="tabsList"></div>
   </div>
@@ -92,26 +107,26 @@
   <div id="modalOverlay" class="hidden">
     <div id="modal">
       <div class="modal-header">
-        <span id="modalTitle">Save Tabs to Collection</span>
+        <span id="modalTitle" data-i18n="saveTabsTitle">Save Tabs to Collection</span>
         <button class="icon-btn" id="btnCloseModal">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
       </div>
       <div class="modal-body">
-        <label>Collection name</label>
+        <label data-i18n="collectionNameLabel">Collection name</label>
         <input id="modalCollectionName" type="text" placeholder="e.g. Work, Research..." />
-        <label style="margin-top:12px;">Or add to existing</label>
+        <label style="margin-top:12px;" data-i18n="addToExisting">Or add to existing</label>
         <select id="modalCollectionSelect">
           <option value="">— New collection —</option>
         </select>
         <label style="margin-top:12px;">
           <input type="checkbox" id="modalCloseAfter" checked />
-          Close tabs after saving
+          <span data-i18n="closeAfterSaving">Close tabs after saving</span>
         </label>
       </div>
       <div class="modal-footer">
-        <button class="btn-ghost" id="btnCancelModal">Cancel</button>
-        <button class="btn-primary" id="btnConfirmModal">Save</button>
+        <button class="btn-ghost" id="btnCancelModal" data-i18n="cancel">Cancel</button>
+        <button class="btn-primary" id="btnConfirmModal" data-i18n="save">Save</button>
       </div>
     </div>
   </div>
