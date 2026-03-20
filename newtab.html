@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <title>Tab Manager</title>
+  <link rel="stylesheet" href="src/styles.css" />
+</head>
+<body>
+  <!-- Sidebar -->
+  <aside id="sidebar">
+    <div class="sidebar-header">
+      <div class="logo">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="3" width="7" height="7" rx="1"/>
+          <rect x="14" y="3" width="7" height="7" rx="1"/>
+          <rect x="3" y="14" width="7" height="7" rx="1"/>
+          <rect x="14" y="14" width="7" height="7" rx="1"/>
+        </svg>
+        <span>Tab Manager</span>
+      </div>
+    </div>
+
+    <div class="search-wrap">
+      <svg class="search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+        <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+      </svg>
+      <input id="searchInput" type="text" placeholder="Search..." autocomplete="off" />
+    </div>
+
+    <nav id="collectionNav">
+      <!-- populated by JS -->
+    </nav>
+
+    <div class="sidebar-footer">
+      <button id="btnImport" class="footer-btn" title="Import Toby JSON">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        Import
+      </button>
+      <button id="btnExport" class="footer-btn" title="Export Toby JSON">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        Export
+      </button>
+    </div>
+  </aside>
+
+  <!-- Main content -->
+  <main id="main">
+    <div id="mainHeader">
+      <div id="headerTitle">My Collections</div>
+      <div class="header-actions">
+        <button id="btnOpenTabs" class="btn-primary">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><polyline points="8 21 12 17 16 21"/></svg>
+          Open Tabs
+        </button>
+        <button id="btnAddCollection" class="btn-secondary">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          Add Collection
+        </button>
+      </div>
+    </div>
+
+    <div id="collectionsContainer">
+      <!-- populated by JS -->
+    </div>
+
+    <div id="emptyState" class="hidden">
+      <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" opacity="0.3">
+        <rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/>
+        <rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>
+      </svg>
+      <p>No collections yet.</p>
+      <p class="hint">Import a Toby backup or click <strong>Add Collection</strong> to start.</p>
+    </div>
+  </main>
+
+  <!-- Open Tabs Panel -->
+  <div id="tabsPanel" class="panel hidden">
+    <div class="panel-header">
+      <span>Open Tabs</span>
+      <button id="btnClosePanel" class="icon-btn">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="panel-actions">
+      <button id="btnSaveSelectedTabs" class="btn-primary btn-sm">Save Selected</button>
+      <button id="btnSelectAllTabs" class="btn-ghost btn-sm">Select All</button>
+    </div>
+    <div id="tabsList"></div>
+  </div>
+
+  <!-- Modal: Save Tabs to Collection -->
+  <div id="modalOverlay" class="hidden">
+    <div id="modal">
+      <div class="modal-header">
+        <span id="modalTitle">Save Tabs to Collection</span>
+        <button class="icon-btn" id="btnCloseModal">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <label>Collection name</label>
+        <input id="modalCollectionName" type="text" placeholder="e.g. Work, Research..." />
+        <label style="margin-top:12px;">Or add to existing</label>
+        <select id="modalCollectionSelect">
+          <option value="">— New collection —</option>
+        </select>
+        <label style="margin-top:12px;">
+          <input type="checkbox" id="modalCloseAfter" checked />
+          Close tabs after saving
+        </label>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-ghost" id="btnCancelModal">Cancel</button>
+        <button class="btn-primary" id="btnConfirmModal">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hidden file input for import -->
+  <input type="file" id="fileInput" accept=".json" style="display:none" />
+
+  <script type="module" src="src/app.js"></script>
+</body>
+</html>
