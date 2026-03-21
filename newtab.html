@@ -40,6 +40,11 @@
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
         <span data-i18n="export">Export</span>
       </button>
+      <button id="btnSync" class="footer-btn footer-btn-sync" title="Sync settings">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+        <span id="syncStatusText" data-i18n="syncNotConnected">Connect to sync</span>
+        <span id="syncSpinner" class="sync-spinner hidden"></span>
+      </button>
       <div class="lang-switcher">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
         <select id="langSelect">
@@ -127,6 +132,21 @@
       <div class="modal-footer">
         <button class="btn-ghost" id="btnCancelModal" data-i18n="cancel">Cancel</button>
         <button class="btn-primary" id="btnConfirmModal" data-i18n="save">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sync Settings Modal -->
+  <div id="syncModalOverlay" class="hidden">
+    <div id="syncModal">
+      <div class="modal-header">
+        <span data-i18n="syncModalTitle">Sync Settings</span>
+        <button class="icon-btn" id="btnCloseSyncModal">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body" id="syncModalBody">
+        <!-- populated by JS: login form or connected state -->
       </div>
     </div>
   </div>

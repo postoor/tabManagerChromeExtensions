@@ -1,20 +1,30 @@
 import { loadData, saveData, normalizeImport, toExportFormat, uid } from './store.js';
 import { t, setLang, getLang } from './i18n.js';
+import { loadSyncConfig, clearSyncConfig, syncLogin, syncLogout, syncPush, syncPull } from './sync.js';
 
 // ── State ──────────────────────────────────────────────────────────────────
 let state = { version: 3, lists: [] };
 let selectedListId = null; // null = show all
 let pendingTabsToSave = [];
 const collapsedLists = new Set();
+let syncConfig = null; // null = not connected
+let pushDebounceTimer = null;
 
 // ── Init ───────────────────────────────────────────────────────────────────
 async function init() {
-  const [data, storedLang] = await Promise.all([loadData(), loadLang()]);
+  const [data, storedLang, cfg] = await Promise.all([loadData(), loadLang(), loadSyncConfig()]);
   state = data;
+  syncConfig = cfg;
   setLang(storedLang);
   applyTranslations();
+  updateSyncStatus();
   render();
   bindEvents();
+
+  // Pull from server on startup if connected
+  if (syncConfig) {
+    doPull({ silent: true });
+  }
 }
 
 // ── Language ───────────────────────────────────────────────────────────────
@@ -41,6 +51,7 @@ function applyTranslations() {
   });
   const langSelect = document.getElementById('langSelect');
   if (langSelect) langSelect.value = getLang();
+  updateSyncStatus();
 }
 
 // ── Render ─────────────────────────────────────────────────────────────────
@@ -538,6 +549,156 @@ function exportJSON() {
 // ── Persistence ────────────────────────────────────────────────────────────
 async function persist() {
   await saveData(state);
+  schedulePush();
+}
+
+// ── Sync helpers ────────────────────────────────────────────────────────────
+function setSyncSpinner(visible) {
+  document.getElementById('syncSpinner')?.classList.toggle('hidden', !visible);
+}
+
+function updateSyncStatus(text) {
+  const el = document.getElementById('syncStatusText');
+  if (!el) return;
+  if (text) {
+    el.textContent = text;
+    return;
+  }
+  el.textContent = syncConfig
+    ? t('syncConnected', syncConfig.email)
+    : t('syncNotConnected');
+}
+
+function schedulePush() {
+  if (!syncConfig) return;
+  clearTimeout(pushDebounceTimer);
+  pushDebounceTimer = setTimeout(() => doPush(), 1500);
+}
+
+async function doPush() {
+  if (!syncConfig) return;
+  setSyncSpinner(true);
+  updateSyncStatus(t('syncPushing'));
+  try {
+    await syncPush(toExportFormat(state), syncConfig);
+    updateSyncStatus(t('syncOk'));
+    setTimeout(() => updateSyncStatus(), 2000);
+  } catch (err) {
+    if (err.message === 'unauthorized') {
+      handleSyncUnauthorized();
+    } else {
+      updateSyncStatus(t('syncError', err.message));
+      setTimeout(() => updateSyncStatus(), 3000);
+    }
+  } finally {
+    setSyncSpinner(false);
+  }
+}
+
+async function doPull({ silent = false } = {}) {
+  if (!syncConfig) return;
+  setSyncSpinner(true);
+  if (!silent) updateSyncStatus(t('syncPulling'));
+  try {
+    const remote = await syncPull(syncConfig);
+    if (remote?.lists) {
+      const normalized = normalizeImport(remote);
+      state = normalized;
+      await saveData(state);
+      render();
+    }
+    updateSyncStatus(t('syncOk'));
+    setTimeout(() => updateSyncStatus(), 2000);
+  } catch (err) {
+    if (err.message === 'unauthorized') {
+      handleSyncUnauthorized();
+    } else if (!silent) {
+      updateSyncStatus(t('syncError', err.message));
+      setTimeout(() => updateSyncStatus(), 3000);
+    } else {
+      updateSyncStatus();
+    }
+  } finally {
+    setSyncSpinner(false);
+  }
+}
+
+function handleSyncUnauthorized() {
+  syncConfig = null;
+  clearSyncConfig();
+  updateSyncStatus();
+}
+
+// ── Sync Modal ──────────────────────────────────────────────────────────────
+function openSyncModal() {
+  renderSyncModalBody();
+  document.getElementById('syncModalOverlay').classList.remove('hidden');
+}
+
+function closeSyncModal() {
+  document.getElementById('syncModalOverlay').classList.add('hidden');
+}
+
+function renderSyncModalBody() {
+  const body = document.getElementById('syncModalBody');
+  if (syncConfig) {
+    body.innerHTML = `
+      <p style="margin-bottom:8px;font-size:13px;color:var(--text-secondary,#6b7280);">${escHtml(t('syncConnected', syncConfig.email))}</p>
+      <p style="margin-bottom:16px;font-size:12px;word-break:break-all;color:var(--text-secondary,#6b7280);">${escHtml(syncConfig.serverUrl)}</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button id="btnSyncNow" class="btn-primary btn-sm" style="flex:1;">${escHtml(t('syncNow'))}</button>
+        <button id="btnSyncDisconnect" class="btn-ghost btn-sm danger" style="flex:1;">${escHtml(t('syncLogoutBtn'))}</button>
+      </div>
+    `;
+    body.querySelector('#btnSyncNow').addEventListener('click', async () => {
+      closeSyncModal();
+      await doPull();
+    });
+    body.querySelector('#btnSyncDisconnect').addEventListener('click', async () => {
+      if (!confirm(t('syncLogoutConfirm'))) return;
+      await syncLogout();
+      syncConfig = null;
+      updateSyncStatus();
+      closeSyncModal();
+    });
+  } else {
+    body.innerHTML = `
+      <label>${escHtml(t('syncServerUrl'))}</label>
+      <input id="syncInputUrl" type="url" placeholder="http://localhost:89" style="margin-bottom:10px;" />
+      <label>${escHtml(t('syncEmail'))}</label>
+      <input id="syncInputEmail" type="email" placeholder="you@example.com" style="margin-bottom:10px;" />
+      <label>${escHtml(t('syncPassword'))}</label>
+      <input id="syncInputPassword" type="password" placeholder="••••••••" style="margin-bottom:16px;" />
+      <p id="syncLoginError" style="color:#ef4444;font-size:12px;min-height:18px;margin-bottom:8px;"></p>
+      <button id="btnSyncLogin" class="btn-primary" style="width:100%;">${escHtml(t('syncLoginBtn'))}</button>
+    `;
+    const errorEl = body.querySelector('#syncLoginError');
+    body.querySelector('#btnSyncLogin').addEventListener('click', async () => {
+      const url = body.querySelector('#syncInputUrl').value.trim();
+      const email = body.querySelector('#syncInputEmail').value.trim();
+      const password = body.querySelector('#syncInputPassword').value;
+      errorEl.textContent = '';
+      if (!url || !email || !password) { errorEl.textContent = t('syncLoginError', 'All fields required'); return; }
+      const btn = body.querySelector('#btnSyncLogin');
+      btn.disabled = true;
+      btn.textContent = '…';
+      try {
+        syncConfig = await syncLogin(url, email, password);
+        updateSyncStatus();
+        closeSyncModal();
+        doPull({ silent: false });
+      } catch (err) {
+        errorEl.textContent = t('syncLoginError', err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = t('syncLoginBtn');
+      }
+    });
+    // Allow Enter key to submit
+    body.querySelector('#syncInputPassword').addEventListener('keydown', e => {
+      if (e.key === 'Enter') body.querySelector('#btnSyncLogin').click();
+    });
+  }
 }
 
 // ── Utilities ──────────────────────────────────────────────────────────────
@@ -596,7 +757,9 @@ function bindEvents() {
   document.getElementById('modalOverlay').addEventListener('click', e => {
     if (e.target.id === 'modalOverlay') closeSaveModal();
   });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSaveModal(); });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { closeSaveModal(); closeSyncModal(); }
+  });
 
   document.getElementById('btnImport').addEventListener('click', () => {
     document.getElementById('fileInput').click();
@@ -611,6 +774,13 @@ function bindEvents() {
   });
 
   document.getElementById('btnExport').addEventListener('click', exportJSON);
+
+  // Sync
+  document.getElementById('btnSync').addEventListener('click', openSyncModal);
+  document.getElementById('btnCloseSyncModal').addEventListener('click', closeSyncModal);
+  document.getElementById('syncModalOverlay').addEventListener('click', e => {
+    if (e.target.id === 'syncModalOverlay') closeSyncModal();
+  });
 
   // Language switcher
   document.getElementById('langSelect').addEventListener('change', e => {
