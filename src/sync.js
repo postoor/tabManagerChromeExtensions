@@ -17,23 +17,26 @@ export async function clearSyncConfig() {
   await chrome.storage.local.remove(SYNC_KEY);
 }
 
-// Send fetch request through background service worker
+// Send fetch request through background service worker via long-lived port.
+// Using connect() instead of sendMessage() keeps the service worker alive
+// during the async fetch, preventing "message port closed" errors in MV3.
 function bgFetch(url, { method = 'GET', headers = {}, body = undefined } = {}) {
   return new Promise((resolve, reject) => {
-    chrome.runtime.sendMessage(
-      { type: 'SYNC_FETCH', url, method, headers, body },
-      response => {
-        if (chrome.runtime.lastError) {
-          reject(new Error(chrome.runtime.lastError.message));
-          return;
-        }
-        if (response.error) {
-          reject(new Error(response.error));
-          return;
-        }
-        resolve(response);
-      }
-    );
+    const port = chrome.runtime.connect({ name: 'sync' });
+    const id = Math.random().toString(36).slice(2);
+
+    port.onMessage.addListener(msg => {
+      if (msg.id !== id) return;
+      port.disconnect();
+      if (msg.error) reject(new Error(msg.error));
+      else resolve(msg);
+    });
+
+    port.onDisconnect.addListener(() => {
+      reject(new Error(chrome.runtime.lastError?.message || 'Port disconnected'));
+    });
+
+    port.postMessage({ type: 'SYNC_FETCH', id, url, method, headers, body });
   });
 }
 
