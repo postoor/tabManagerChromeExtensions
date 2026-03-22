@@ -519,15 +519,21 @@ async function confirmSaveModal() {
 }
 
 // ── Import / Export ────────────────────────────────────────────────────────
-function importJSON(json) {
+async function importJSON(json) {
   try {
     const raw = JSON.parse(json);
     if (!raw.lists) throw new Error('Missing "lists" field');
     const imported = normalizeImport(raw);
     state.lists = [...imported.lists, ...state.lists];
-    persist();
+    await saveData(state);
     render();
-    // Defer alert so render can paint before blocking the UI
+    // Push immediately — don't wait for debounce so server has the data
+    // before any subsequent pull can overwrite it.
+    if (syncConfig) {
+      clearTimeout(pushDebounceTimer);
+      pushDebounceTimer = null;
+      doPush();
+    }
     setTimeout(() => alert(t('imported', imported.lists.length)), 0);
   } catch (e) {
     setTimeout(() => alert(t('importFailed', e.message)), 0);
@@ -596,6 +602,30 @@ async function doPush() {
   }
 }
 
+// Merge local + remote: remote wins for shared items, local-only items are kept.
+// This prevents a pull from wiping data that hasn't been pushed yet.
+function mergeWithRemote(local, remote) {
+  const localMap = new Map(local.lists.map(l => [l.id, l]));
+  const remoteMap = new Map(remote.lists.map(l => [l.id, l]));
+
+  // Start from remote order; merge cards for collections present in both
+  const merged = remote.lists.map(remoteList => {
+    const localList = localMap.get(remoteList.id);
+    if (!localList) return remoteList;
+    // Merge cards: remote wins for shared IDs, local-only cards are appended
+    const remoteCardMap = new Map(remoteList.cards.map(c => [c.id, c]));
+    const extraLocalCards = localList.cards.filter(c => !remoteCardMap.has(c.id));
+    return { ...remoteList, cards: [...remoteList.cards, ...extraLocalCards] };
+  });
+
+  // Append local-only collections (exist locally but not yet pushed to server)
+  for (const [id, localList] of localMap) {
+    if (!remoteMap.has(id)) merged.push(localList);
+  }
+
+  return { version: 3, lists: merged };
+}
+
 async function doPull({ silent = false } = {}) {
   if (!syncConfig) return;
   setSyncSpinner(true);
@@ -604,9 +634,11 @@ async function doPull({ silent = false } = {}) {
     const remote = await syncPull(syncConfig);
     if (remote?.lists) {
       const normalized = normalizeImport(remote);
-      state = normalized;
+      state = mergeWithRemote(state, normalized);
       await saveData(state);
       render();
+      // Push merged state back so server stays consistent
+      schedulePush();
     }
     updateSyncStatus(t('syncOk'));
     setTimeout(() => updateSyncStatus(), 2000);
