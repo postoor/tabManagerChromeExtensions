@@ -527,9 +527,10 @@ function importJSON(json) {
     state.lists = [...imported.lists, ...state.lists];
     persist();
     render();
-    alert(t('imported', imported.lists.length));
+    // Defer alert so render can paint before blocking the UI
+    setTimeout(() => alert(t('imported', imported.lists.length)), 0);
   } catch (e) {
-    alert(t('importFailed', e.message));
+    setTimeout(() => alert(t('importFailed', e.message)), 0);
   }
 }
 
@@ -762,7 +763,9 @@ function bindEvents() {
   });
 
   document.getElementById('btnImport').addEventListener('click', () => {
-    document.getElementById('fileInput').click();
+    // Defer to next tick — calling fileInput.click() synchronously in an
+    // extension newtab page can cause Chrome to hang.
+    setTimeout(() => document.getElementById('fileInput').click(), 0);
   });
   document.getElementById('fileInput').addEventListener('change', e => {
     const file = e.target.files?.[0];
