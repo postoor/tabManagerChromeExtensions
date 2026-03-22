@@ -1,26 +1,4 @@
-// Background service worker — minimal, handles favicon fetching if needed
-
-// Long-lived port for sync fetch — keeps the service worker alive during async fetch
-chrome.runtime.onConnect.addListener(port => {
-  if (port.name !== 'sync') return;
-  port.onMessage.addListener(async message => {
-    if (message.type !== 'SYNC_FETCH') return;
-    try {
-      const res = await fetch(message.url, {
-        method: message.method || 'GET',
-        headers: message.headers || {},
-        body: message.body || undefined,
-      });
-      const text = await res.text();
-      let data;
-      try { data = JSON.parse(text); } catch { data = text; }
-      port.postMessage({ id: message.id, ok: res.ok, status: res.status, data });
-    } catch (err) {
-      port.postMessage({ id: message.id, ok: false, status: 0, error: err.message });
-    }
-  });
-});
-
+// Background service worker — minimal, handles tab operations
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
   if (message.type === 'GET_TABS') {
