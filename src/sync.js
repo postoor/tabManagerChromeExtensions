@@ -1,4 +1,6 @@
 // Sync layer — communicates with the Tab Manager server
+// All fetch calls are proxied through the background service worker
+// to avoid MV3 extension page CSP/network restrictions.
 
 const SYNC_KEY = 'tabmanager_sync';
 
@@ -15,19 +17,38 @@ export async function clearSyncConfig() {
   await chrome.storage.local.remove(SYNC_KEY);
 }
 
+// Send fetch request through background service worker
+function bgFetch(url, { method = 'GET', headers = {}, body = undefined } = {}) {
+  return new Promise((resolve, reject) => {
+    chrome.runtime.sendMessage(
+      { type: 'SYNC_FETCH', url, method, headers, body },
+      response => {
+        if (chrome.runtime.lastError) {
+          reject(new Error(chrome.runtime.lastError.message));
+          return;
+        }
+        if (response.error) {
+          reject(new Error(response.error));
+          return;
+        }
+        resolve(response);
+      }
+    );
+  });
+}
+
 export async function syncLogin(serverUrl, email, password) {
   const base = serverUrl.replace(/\/$/, '');
-  const res = await fetch(`${base}/api/auth/login`, {
+  const res = await bgFetch(`${base}/api/auth/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ username: email, password }),
+    body: new URLSearchParams({ username: email, password }).toString(),
   });
   if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.detail || `Login failed (${res.status})`);
+    const detail = res.data?.detail || `Login failed (${res.status})`;
+    throw new Error(detail);
   }
-  const { access_token } = await res.json();
-  const config = { serverUrl: base, email, token: access_token };
+  const config = { serverUrl: base, email, token: res.data.access_token };
   await saveSyncConfig(config);
   return config;
 }
@@ -36,9 +57,8 @@ export async function syncLogout() {
   await clearSyncConfig();
 }
 
-// Push local data to server (server merges/replaces)
 export async function syncPush(data, config) {
-  const res = await fetch(`${config.serverUrl}/api/sync/push`, {
+  const res = await bgFetch(`${config.serverUrl}/api/sync/push`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -48,15 +68,14 @@ export async function syncPush(data, config) {
   });
   if (res.status === 401) throw new Error('unauthorized');
   if (!res.ok) throw new Error(`Push failed (${res.status})`);
-  return res.json();
+  return res.data;
 }
 
-// Pull data from server (returns Toby v3 format)
 export async function syncPull(config) {
-  const res = await fetch(`${config.serverUrl}/api/sync/pull`, {
+  const res = await bgFetch(`${config.serverUrl}/api/sync/pull`, {
     headers: { 'Authorization': `Bearer ${config.token}` },
   });
   if (res.status === 401) throw new Error('unauthorized');
   if (!res.ok) throw new Error(`Pull failed (${res.status})`);
-  return res.json();
+  return res.data;
 }
