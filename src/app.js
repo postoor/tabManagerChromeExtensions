@@ -587,7 +587,7 @@ async function doPush() {
   setSyncSpinner(true);
   updateSyncStatus(t('syncPushing'));
   try {
-    await syncPush(toExportFormat(state), syncConfig);
+    await syncPush(state, syncConfig);
     updateSyncStatus(t('syncOk'));
     setTimeout(() => updateSyncStatus(), 2000);
   } catch (err) {
