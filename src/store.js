@@ -27,9 +27,22 @@ export function uid() {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 }
 
+function extractImportLists(raw) {
+  if (Array.isArray(raw?.lists)) return raw.lists;
+  if (Array.isArray(raw?.groups)) {
+    return raw.groups.flatMap(group => Array.isArray(group?.lists) ? group.lists : []);
+  }
+  return [];
+}
+
 // Convert raw Toby JSON into internal format (add ids if missing)
 export function normalizeImport(raw) {
-  const lists = (raw.lists || []).map(list => ({
+  const sourceLists = extractImportLists(raw);
+  if (!sourceLists.length) {
+    throw new Error('Missing "lists" or "groups[].lists" field');
+  }
+
+  const lists = sourceLists.map(list => ({
     id: list.id || uid(),
     title: list.title || 'Untitled',
     labels: list.labels || [],

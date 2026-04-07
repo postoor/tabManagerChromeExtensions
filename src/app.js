@@ -522,7 +522,6 @@ async function confirmSaveModal() {
 async function importJSON(json) {
   try {
     const raw = JSON.parse(json);
-    if (!raw.lists) throw new Error('Missing "lists" field');
     const imported = normalizeImport(raw);
     state.lists = [...imported.lists, ...state.lists];
     await saveData(state);
